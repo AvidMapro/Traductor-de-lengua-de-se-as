@@ -1,1 +1,1 @@
-# Traductor-de-lengua-de-se-as
+# Traductor-de-lengua-de-señas
