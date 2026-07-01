@@ -1,0 +1,9 @@
+opencv-python
+mediapipe==0.10.21
+numpy
+pandas
+scikit-learn
+joblib
+pyarrow
+kaggle==1.7.4.5
+requests
