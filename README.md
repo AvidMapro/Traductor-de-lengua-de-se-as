@@ -1,4 +1,4 @@
-# sign-translator
+# Traductor-de-lengua-de-senas
 
 MVP local para reconocer senas a partir de landmarks de mano. PowerShell se usa solo como launcher/orquestador y Python contiene el nucleo de vision por computadora y machine learning.
 
