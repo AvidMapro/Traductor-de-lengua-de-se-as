@@ -1,234 +1,119 @@
-# Traductor-de-lengua-de-senas
+# Traductor de lengua de señas
 
-MVP local para reconocer senas a partir de landmarks de mano. PowerShell se usa solo como launcher/orquestador y Python contiene el nucleo de vision por computadora y machine learning.
+MVP local en Python para reconocer señas estáticas a partir de landmarks de una mano. El prototipo inicial utiliza el alfabeto de American Sign Language (ASL); la adaptación a Lengua de Señas Ecuatoriana (LSEC) requiere un dataset propio y continúa como trabajo futuro.
 
-## Alcance
+## Alcance real
 
-- ASL Alphabet se usa como prototipo tecnico inicial con un dataset de Kaggle.
-- Otros datasets quedan registrados para preparar integraciones futuras.
-- LSEC queda separada como fase de adaptacion futura con un dataset propio.
-- Este proyecto no traduce Lengua de Senas Ecuatoriana si solo fue entrenado con ASL.
-- El modelo actual es estatico: clasifica una mano por frame usando landmarks de MediaPipe.
+- Detecta manos y extrae landmarks con MediaPipe y OpenCV.
+- Convierte las muestras en datos tabulares para entrenamiento.
+- Entrena y evalúa un clasificador con scikit-learn.
+- Realiza predicción local desde cámara y construye texto a partir de señas estáticas.
+- Descarga el dataset ASL Alphabet mediante Kaggle.
+
+El proyecto no traduce conversaciones ni señas dinámicas. ASL, LSA y LSEC son lenguas diferentes; un modelo entrenado con ASL no constituye un traductor de LSEC.
+
+## Arquitectura
+
+```text
+Kaggle o captura local
+        |
+        v
+imágenes -> detección de mano -> landmarks normalizados
+        |
+        v
+dataset procesado -> entrenamiento -> evaluación
+        |
+        v
+modelo local -> cámara -> predicción -> texto
+```
+
+La aplicación está separada en módulos para cámara, detección, extracción de características, predicción y construcción de texto. Los scripts cubren descarga, preprocesamiento, entrenamiento y evaluación.
+
+## Tecnologías
+
+- Python
+- OpenCV
+- MediaPipe
+- NumPy y Pandas
+- scikit-learn y joblib
+- Kaggle API
+- PowerShell como launcher en Windows
+
+## Flujo principal
+
+```text
+download -> preprocess -> train -> evaluate -> start
+```
+
+```powershell
+.\launcher.ps1 setup
+.\launcher.ps1 smoke-test
+.\launcher.ps1 download --dataset asl_alphabet
+.\launcher.ps1 preprocess --dataset asl_alphabet
+.\launcher.ps1 train --dataset asl_alphabet --mode static
+.\launcher.ps1 evaluate --dataset asl_alphabet
+.\launcher.ps1 start --dataset asl_alphabet
+```
+
+Los artefactos generados se guardan en `datasets/`, `models/` y `reports/`; estas carpetas no se versionan para evitar publicar datasets y modelos pesados.
 
 ## Datasets registrados
 
-| nombre interno | lengua | tipo | estado | entrenamiento recomendado |
-| --- | --- | --- | --- | --- |
-| `asl_alphabet` | American Sign Language (ASL) | `image_static` | `supported` | `static` |
-| `sign_language_mnist` | American Sign Language (ASL) | `image_static` | `experimental` | `static` |
-| `lsa64` | Lengua de Senas Argentina (LSA) | `video_dynamic` | `experimental` | `dynamic` |
-| `wlasl` | American Sign Language (ASL) | `video_dynamic` | `experimental` | `dynamic` |
-| `lsec_custom` | Lengua de Senas Ecuatoriana (LSEC) | `image_static` | `future` | `static` |
+| Dataset | Lengua | Tipo | Estado |
+| --- | --- | --- | --- |
+| `asl_alphabet` | ASL | Imágenes estáticas | Compatible con el MVP |
+| `sign_language_mnist` | ASL | Imágenes estáticas | Experimental; falta parser específico |
+| `lsa64` | LSA | Video dinámico | Experimental; requiere pipeline temporal |
+| `wlasl` | ASL | Video dinámico | Experimental; requiere pipeline temporal |
+| `lsec_custom` | LSEC | Captura propia estática | Fase futura |
 
-Aliases de compatibilidad:
+## Requisitos
 
-- `asl` apunta a `asl_alphabet`.
-- `lsec` apunta a `lsec_custom`.
+- Windows con PowerShell para utilizar el launcher.
+- Python 3.10, 3.11 o 3.12.
+- Cámara local para `start` y `collect`.
+- Cuenta y token de Kaggle para descargar ASL Alphabet.
 
-ASL, LSA y LSEC no son equivalentes. WLASL es un dataset de ASL en video; LSA64 corresponde a Lengua de Senas Argentina; ninguno de estos datasets reemplaza datos reales de LSEC.
+MediaPipe puede no estar disponible para Python 3.13. El launcher intenta crear el entorno con una versión compatible.
+
+## Configuración de Kaggle
+
+Configura el token en la sesión sin guardarlo en el repositorio:
+
+```powershell
+$env:KAGGLE_API_TOKEN="TU_TOKEN_DE_KAGGLE"
+```
+
+También se admite `%USERPROFILE%\.kaggle\access_token`. El archivo heredado `kaggle.json` se mantiene como compatibilidad, pero nunca debe versionarse.
+
+## Adaptación futura a LSEC
+
+El registro `lsec_custom` permite capturar muestras locales por etiqueta:
+
+```powershell
+.\launcher.ps1 collect --dataset lsec --label hola
+.\launcher.ps1 preprocess --dataset lsec
+.\launcher.ps1 train --dataset lsec --mode static
+.\launcher.ps1 evaluate --dataset lsec
+.\launcher.ps1 start --dataset lsec
+```
+
+La calidad dependerá de un conjunto propio suficiente, representativo y correctamente etiquetado.
+
+## Resultados y limitaciones
+
+El repositorio no incluye modelos entrenados ni reportes de métricas, por lo que no se publica una cifra de exactitud. Las principales limitaciones actuales son:
+
+- reconocimiento de una mano y señas estáticas;
+- sensibilidad a iluminación, encuadre y oclusiones;
+- ausencia de modelado temporal para palabras o gestos dinámicos;
+- LSEC pendiente de recolección y validación con datos propios.
 
 ## Estructura
 
 ```text
-sign-translator/
-  launcher.ps1
-  requirements.txt
-  README.md
-  app/
-  scripts/
-  datasets/
-    asl/
-      raw/
-      processed/
-    sign_language_mnist/
-      raw/
-      processed/
-    lsa64/
-      raw/
-      processed/
-    wlasl/
-      raw/
-      processed/
-    lsec/
-      raw/
-      collected/
-      processed/
-  models/
-  reports/
+app/          Detección, características, predicción y cámara
+scripts/      Descarga, preprocesamiento, entrenamiento y evaluación
+launcher.ps1  Orquestación en Windows
+requirements.txt
 ```
-
-## Requisitos
-
-- Windows con PowerShell.
-- Python 3.10, 3.11 o 3.12 disponible con el launcher `py`.
-- Camara local para `start` y `collect`.
-- Cuenta de Kaggle si vas a usar `download-asl`.
-
-MediaPipe puede no instalarse correctamente en Python 3.13. El launcher intenta crear el entorno virtual con Python 3.12, 3.11 o 3.10.
-
-## Instalacion en Windows
-
-Desde la carpeta del proyecto:
-
-```powershell
-.\launcher.ps1 setup
-```
-
-Si PowerShell bloquea scripts por `ExecutionPolicy`, habilita scripts locales para tu usuario una sola vez:
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force
-```
-
-Despues de eso puedes ejecutar normalmente:
-
-```powershell
-.\launcher.ps1 help
-```
-
-Alternativa temporal para una sola llamada:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\launcher.ps1 setup
-```
-
-O solo para la sesion actual:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\launcher.ps1 setup
-```
-
-## Configurar Kaggle API
-
-1. Entra a Kaggle.
-2. Ve a `Account`.
-3. En `API`, crea un API Token.
-4. Kaggle entrega un token con formato `KGAT_...`.
-
-Opcion recomendada para la sesion actual de PowerShell:
-
-```powershell
-$env:KAGGLE_API_TOKEN="KGAT_TU_TOKEN"
-```
-
-Opcion persistente por archivo:
-
-```text
-%USERPROFILE%\.kaggle\access_token
-```
-
-El archivo `access_token` debe contener solo el token `KGAT_...`, sin comillas.
-
-Compatibilidad antigua:
-
-Si ya tienes un archivo legacy, el proyecto todavia acepta:
-
-```text
-%USERPROFILE%\.kaggle\kaggle.json
-```
-
-El orden de deteccion es:
-
-1. `KAGGLE_API_TOKEN`
-2. `%USERPROFILE%\.kaggle\access_token`
-3. `%USERPROFILE%\.kaggle\kaggle.json`
-
-## Comandos
-
-```powershell
-.\launcher.ps1 help
-.\launcher.ps1 setup
-.\launcher.ps1 smoke-test
-.\launcher.ps1 list-datasets
-.\launcher.ps1 dataset-info --dataset asl_alphabet
-.\launcher.ps1 download --dataset asl_alphabet
-.\launcher.ps1 download-asl
-.\launcher.ps1 preprocess --dataset asl_alphabet
-.\launcher.ps1 train --dataset asl_alphabet --mode static
-.\launcher.ps1 evaluate --dataset asl_alphabet
-.\launcher.ps1 start --dataset asl_alphabet
-.\launcher.ps1 collect --dataset lsec --label hola
-.\launcher.ps1 start --dataset lsec
-```
-
-## Flujo recomendado ASL
-
-1. Instala dependencias:
-
-```powershell
-.\launcher.ps1 setup
-```
-
-2. Verifica entorno:
-
-```powershell
-.\launcher.ps1 smoke-test
-```
-
-3. Descarga ASL:
-
-```powershell
-.\launcher.ps1 download --dataset asl_alphabet
-```
-
-4. Convierte imagenes y videos a landmarks:
-
-```powershell
-.\launcher.ps1 preprocess --dataset asl_alphabet
-```
-
-5. Entrena el modelo estatico:
-
-```powershell
-.\launcher.ps1 train --dataset asl_alphabet --mode static
-```
-
-6. Evalua:
-
-```powershell
-.\launcher.ps1 evaluate --dataset asl_alphabet
-```
-
-7. Ejecuta prediccion en vivo:
-
-```powershell
-.\launcher.ps1 start --dataset asl_alphabet
-```
-
-## Flujo futuro LSEC
-
-Recolecta muestras propias por etiqueta:
-
-```powershell
-.\launcher.ps1 collect --dataset lsec --label hola
-```
-
-Luego:
-
-```powershell
-.\launcher.ps1 preprocess --dataset lsec
-.\launcher.ps1 train --dataset lsec --mode static
-.\launcher.ps1 start --dataset lsec
-```
-
-LSEC requiere datos propios suficientes y bien etiquetados. Las referencias del diccionario Gabriel Roman pueden orientar el etiquetado, pero no sustituyen un dataset entrenable.
-
-## Salidas
-
-- Landmarks procesados: `datasets/<dataset>/processed/`.
-- Modelos entrenados: `models/<dataset>/static/`.
-- Reportes de entrenamiento/evaluacion: `reports/`.
-
-## Problemas comunes
-
-- `No se encontro Python 3.10, 3.11 o 3.12`: instala una version compatible y verifica `py -0p`.
-- `No se encontro el paquete 'kaggle'`: ejecuta `.\launcher.ps1 setup`.
-- `No se pudo autenticar con Kaggle`: configura `KAGGLE_API_TOKEN` o `%USERPROFILE%\.kaggle\access_token`. `kaggle.json` se mantiene solo como compatibilidad antigua.
-- `No existe el dataset ASL`: ejecuta `.\launcher.ps1 download --dataset asl_alphabet`.
-- `Dataset no tiene downloader implementado`: el registro existe, pero falta implementar descarga/parser para ese dataset.
-- `dataset de video`: `lsa64` y `wlasl` requieren pipeline dinamico; no se entrenan todavia con el modelo estatico actual.
-- `El dataset procesado esta vacio`: no se detectaron manos o no hay archivos validos en `datasets/<dataset>/raw` o `datasets/<dataset>/collected`.
-- `No existe un modelo entrenado`: ejecuta `.\launcher.ps1 train --dataset <asl|lsec> --mode static`.
-- `No se pudo abrir la camara`: verifica permisos de Windows, conexion de camara y que otra aplicacion no la este usando.
-- La prediccion no agrega texto: la clase debe repetirse varios frames y superar el umbral de confianza.
